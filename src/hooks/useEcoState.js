@@ -1,44 +1,42 @@
 import { useState, useMemo, useCallback } from 'react';
+import { EMISSION_FACTORS, COMMUTE_OPTIONS, DIET_OPTIONS, TAB_IDS } from '../utils/constants';
 
 /**
- * ============================================================================
- * Zero Data Leakage / Privacy-First Client Execution
+ * Custom hook to manage and calculate environmental footprint state deterministically.
+ * Provides clamped state setters and a memoized emissions calculation object.
  * 
- * All calculations and state management in this application are performed
- * 100% locally on the client device. No external APIs or AI calls are made,
- * ensuring complete privacy of user data and instant execution without network latency.
- * ============================================================================
+ * @returns {Object} State values, setters, and calculated emissions
  */
-
 export function useEcoState() {
-  const [activeTab, setActiveTab] = useState('onboarding');
+  const [activeTab, setActiveTab] = useState(TAB_IDS.ONBOARDING);
   
-  const [electricity, _setElectricity] = useState(150); // kWh (Max: 500)
-  const [petrol, _setPetrol] = useState(30); // Liters (Max: 150)
-  const [lpg, _setLpg] = useState(14); // kg (Max: 30)
-  const [diet, setDiet] = useState('Veg'); // 'Veg' | 'Non-Veg'
-  const [commute, setCommute] = useState('Two-wheeler'); // 'Two-wheeler' | 'Car' | 'Transit'
+  // Base Inputs
+  const [electricity, setElectricityRaw] = useState(150); // kWh
+  const [petrol, setPetrolRaw] = useState(30);            // Liters
+  const [lpg, setLpgRaw] = useState(14);                  // kg
+  
+  // Categorical Inputs
+  const [diet, setDiet] = useState(DIET_OPTIONS.VEG);
+  const [commute, setCommute] = useState(COMMUTE_OPTIONS.TWO_WHEELER);
 
-  // Security: Input sanitization / Clamping values to ensure they do not exceed bounds
-  const clamp = (val, min, max) => Math.max(min, Math.min(max, val));
+  // Clamped Setters for Security & Integrity
+  const setElectricity = useCallback((val) => setElectricityRaw(Math.min(Math.max(0, val), 500)), []);
+  const setPetrol = useCallback((val) => setPetrolRaw(Math.min(Math.max(0, val), 150)), []);
+  const setLpg = useCallback((val) => setLpgRaw(Math.min(Math.max(0, val), 30)), []);
 
-  const setElectricity = useCallback((val) => _setElectricity(clamp(val, 0, 500)), []);
-  const setPetrol = useCallback((val) => _setPetrol(clamp(val, 0, 150)), []);
-  const setLpg = useCallback((val) => _setLpg(clamp(val, 0, 30)), []);
-
+  // Compute Emissions deterministically via useMemo to avoid re-calculating on unchanged inputs
   const emissions = useMemo(() => {
-    const elecCO2 = electricity * 0.85;
-    const petrolCO2 = petrol * 2.3;
-    const lpgCO2 = lpg * 3.0;
-    const dietCO2 = diet === 'Non-Veg' ? 42 : 30; // 12kg differential
-    const totalCO2 = elecCO2 + petrolCO2 + lpgCO2 + dietCO2;
+    const elecCO2 = electricity * EMISSION_FACTORS.ELECTRICITY_KG_PER_KWH;
+    const petrolCO2 = petrol * EMISSION_FACTORS.PETROL_KG_PER_LITER;
+    const lpgCO2 = lpg * EMISSION_FACTORS.LPG_KG_PER_KG;
+    const dietCO2 = diet === DIET_OPTIONS.NON_VEG ? EMISSION_FACTORS.DIET_NON_VEG_KG : EMISSION_FACTORS.DIET_VEG_KG;
     
     return {
       elecCO2,
       petrolCO2,
       lpgCO2,
       dietCO2,
-      totalCO2
+      totalCO2: elecCO2 + petrolCO2 + lpgCO2 + dietCO2
     };
   }, [electricity, petrol, lpg, diet]);
 

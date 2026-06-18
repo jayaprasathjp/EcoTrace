@@ -1,47 +1,89 @@
-import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import React from 'react';
 import App from './App';
+import { AnalyticsTab, ActionPlanTab } from './components/Tabs';
 
-describe('App Integration', () => {
-  it('renders onboarding initially', () => {
+describe('App Integration & Optimization', () => {
+  it('renders onboarding initially with suspense', async () => {
     render(<App />);
-    expect(screen.getByText(/Welcome to/i)).toBeInTheDocument();
+    // Wait for the Suspense lazy load to complete
+    await waitFor(() => {
+      expect(screen.getByText(/Welcome to/i)).toBeInTheDocument();
+    });
   });
 
-  it('navigates to tracker tab', () => {
+  it('navigates to tracker tab', async () => {
     render(<App />);
-    // Onboarding 'Start Tracking' button
-    const startBtn = screen.getByRole('button', { name: /Start Tracking/i });
-    fireEvent.click(startBtn);
     
-    // Should be on tracker tab
-    expect(screen.getByText(/Update Usage/i)).toBeInTheDocument();
+    // Wait for lazy load
+    await waitFor(() => {
+      expect(screen.getByText(/Start Tracking/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText(/Start Tracking/i));
+    
+    await waitFor(() => {
+      expect(screen.getByText(/Update Usage/i)).toBeInTheDocument();
+    });
   });
 
-  it('shows Danger Zone when footprint exceeds 300kg', () => {
+  it('shows Danger Zone when footprint exceeds threshold', async () => {
     render(<App />);
-    // Navigate to Tracker
-    fireEvent.click(screen.getByRole('button', { name: /Tracker/i, hidden: true }));
     
-    // Assume sliders can be changed. Testing via testing library:
-    const elecSlider = screen.getByLabelText(/Electricity usage/i);
-    fireEvent.change(elecSlider, { target: { value: '500' } }); // 500 * 0.85 = 425kg
+    await waitFor(() => {
+      expect(screen.getByText(/Start Tracking/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText(/Start Tracking/i));
     
-    expect(screen.getByText(/Danger Zone/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText(/Update Usage/i)).toBeInTheDocument();
+    });
+
+    const electricitySlider = screen.getByLabelText(/Electricity usage in kWh/i);
+    fireEvent.change(electricitySlider, { target: { value: 500 } });
+    
+    expect(screen.getByText(/Danger Zone Reached/i)).toBeInTheDocument();
+  });
+});
+
+describe('Tab Component Logic', () => {
+  it('AnalyticsTab calculates and renders correct chart proportions', () => {
+    const mockEmissions = {
+      elecCO2: 100,
+      petrolCO2: 50,
+      lpgCO2: 25,
+      dietCO2: 60,
+      totalCO2: 235
+    };
+    
+    render(<AnalyticsTab emissions={mockEmissions} treeEquivalent="11.8" />);
+    
+    // Check if the tree equivalent logic renders correctly
+    expect(screen.getByText(/11.8/i)).toBeInTheDocument();
+    
+    // Check if all parts of chartData render correctly
+    expect(screen.getByText(/Electricity/i)).toBeInTheDocument();
+    expect(screen.getByText(/100.0 kg/i)).toBeInTheDocument();
   });
 
-  it('renders conditional rule card for high electricity', () => {
-    render(<App />);
+  it('ActionPlanTab renders Flawless Efficiency when inputs are low', () => {
+    // Pass parameters below thresholds: petrol <= 40, elec <= 200, diet === Veg
+    render(<ActionPlanTab electricity={100} petrol={20} diet="Veg" />);
+    expect(screen.getByText(/Flawless Efficiency!/i)).toBeInTheDocument();
+  });
+
+  it('ActionPlanTab renders dynamic rules when inputs are high', () => {
+    render(<ActionPlanTab electricity={250} petrol={50} diet="Non-Veg" />);
     
-    // Navigate to tracker and set high electricity
-    fireEvent.click(screen.getByRole('button', { name: /Tracker/i, hidden: true }));
-    const elecSlider = screen.getByLabelText(/Electricity usage/i);
-    fireEvent.change(elecSlider, { target: { value: '300' } });
+    // Should render Transit Challenge (petrol > 40)
+    expect(screen.getByText(/Transit Challenge/i)).toBeInTheDocument();
     
-    // Navigate to Action Plan
-    fireEvent.click(screen.getByRole('button', { name: /Action Plan/i, hidden: true }));
-    
-    // Should see Appliance Check rule
+    // Should render Appliance Check (electricity > 200)
     expect(screen.getByText(/Appliance Check/i)).toBeInTheDocument();
+    
+    // Should render Green Mondays (diet === Non-Veg)
+    expect(screen.getByText(/Green Mondays/i)).toBeInTheDocument();
   });
 });

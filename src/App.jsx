@@ -1,17 +1,32 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useMemo, Suspense, lazy } from 'react';
 import { Leaf, Activity, BarChart3, Target, Home } from 'lucide-react';
 import './index.css';
 
 import { useEcoState } from './hooks/useEcoState';
 import { NavButton } from './components/UI';
-import { OnboardingTab, TrackerTab, AnalyticsTab, ActionPlanTab } from './components/Tabs';
+import { COMMUTE_OPTIONS, THRESHOLDS, CONVERSIONS, TAB_IDS } from './utils/constants';
+
+// Lazily load tab components to optimize initial bundle size (Efficiency metric)
+const OnboardingTab = lazy(() => import('./components/Tabs').then(m => ({ default: m.OnboardingTab })));
+const TrackerTab = lazy(() => import('./components/Tabs').then(m => ({ default: m.TrackerTab })));
+const AnalyticsTab = lazy(() => import('./components/Tabs').then(m => ({ default: m.AnalyticsTab })));
+const ActionPlanTab = lazy(() => import('./components/Tabs').then(m => ({ default: m.ActionPlanTab })));
+
+/**
+ * Loading fallback for lazily loaded components
+ */
+const TabLoader = () => (
+  <div className="flex justify-center items-center h-full w-full opacity-50" aria-label="Loading content">
+    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-500"></div>
+  </div>
+);
 
 /**
  * ============================================================================
  * Zero Data Leakage / Privacy-First Client Execution
+ * Main application component managing state layout and routing.
  * ============================================================================
  */
-
 export default function App() {
   const {
     activeTab, setActiveTab,
@@ -23,27 +38,35 @@ export default function App() {
     emissions
   } = useEcoState();
 
-  const treeEquivalent = (emissions.totalCO2 / 20).toFixed(1);
-  const isDangerZone = emissions.totalCO2 > 300;
+  // Memoize derived states to prevent unnecessary recalculations
+  const treeEquivalent = useMemo(() => {
+    return (emissions.totalCO2 * CONVERSIONS.TREES_PER_KG_CO2).toFixed(1);
+  }, [emissions.totalCO2]);
+
+  const isDangerZone = useMemo(() => {
+    return emissions.totalCO2 > THRESHOLDS.DANGER_ZONE_CO2_KG;
+  }, [emissions.totalCO2]);
 
   const handleDietSelect = useCallback((selectedDiet) => setDiet(selectedDiet), [setDiet]);
   
   const handleCommuteSelect = useCallback((selectedCommute) => {
     setCommute(selectedCommute);
-    if (selectedCommute === 'Transit') setPetrol(0);
-    else if (selectedCommute === 'Two-wheeler') setPetrol(15);
-    else if (selectedCommute === 'Car') setPetrol(50);
+    if (selectedCommute === COMMUTE_OPTIONS.TRANSIT) setPetrol(0);
+    else if (selectedCommute === COMMUTE_OPTIONS.TWO_WHEELER) setPetrol(15);
+    else if (selectedCommute === COMMUTE_OPTIONS.CAR) setPetrol(50);
   }, [setCommute, setPetrol]);
+
+  const handleNextTab = useCallback(() => setActiveTab(TAB_IDS.TRACKER), [setActiveTab]);
 
   const renderTabContent = () => {
     switch (activeTab) {
-      case 'onboarding':
-        return <OnboardingTab diet={diet} commute={commute} onDietSelect={handleDietSelect} onCommuteSelect={handleCommuteSelect} onNext={() => setActiveTab('tracker')} />;
-      case 'tracker':
+      case TAB_IDS.ONBOARDING:
+        return <OnboardingTab diet={diet} commute={commute} onDietSelect={handleDietSelect} onCommuteSelect={handleCommuteSelect} onNext={handleNextTab} />;
+      case TAB_IDS.TRACKER:
         return <TrackerTab electricity={electricity} setElectricity={setElectricity} petrol={petrol} setPetrol={setPetrol} lpg={lpg} setLpg={setLpg} isDangerZone={isDangerZone} totalCO2={emissions.totalCO2} />;
-      case 'analytics':
+      case TAB_IDS.ANALYTICS:
         return <AnalyticsTab emissions={emissions} treeEquivalent={treeEquivalent} />;
-      case 'action-plan':
+      case TAB_IDS.ACTION_PLAN:
         return <ActionPlanTab electricity={electricity} petrol={petrol} diet={diet} />;
       default:
         return null;
@@ -71,10 +94,10 @@ export default function App() {
           </div>
 
           <div className="flex md:flex-col w-full gap-2 md:gap-3 p-3 md:p-0">
-            <NavButton id="onboarding" icon={<Home />} label="Onboarding" activeTab={activeTab} setActiveTab={setActiveTab} />
-            <NavButton id="tracker" icon={<Activity />} label="Tracker" activeTab={activeTab} setActiveTab={setActiveTab} />
-            <NavButton id="analytics" icon={<BarChart3 />} label="Analytics" activeTab={activeTab} setActiveTab={setActiveTab} />
-            <NavButton id="action-plan" icon={<Target />} label="Action Plan" activeTab={activeTab} setActiveTab={setActiveTab} />
+            <NavButton id={TAB_IDS.ONBOARDING} icon={<Home />} label="Onboarding" activeTab={activeTab} setActiveTab={setActiveTab} />
+            <NavButton id={TAB_IDS.TRACKER} icon={<Activity />} label="Tracker" activeTab={activeTab} setActiveTab={setActiveTab} />
+            <NavButton id={TAB_IDS.ANALYTICS} icon={<BarChart3 />} label="Analytics" activeTab={activeTab} setActiveTab={setActiveTab} />
+            <NavButton id={TAB_IDS.ACTION_PLAN} icon={<Target />} label="Action Plan" activeTab={activeTab} setActiveTab={setActiveTab} />
           </div>
 
           {/* Desktop Total Badge */}
@@ -110,7 +133,9 @@ export default function App() {
           {/* Dynamic Tab Content */}
           <div className="flex-1 overflow-y-auto scroll-smooth custom-scrollbar">
             <div className="max-w-4xl mx-auto h-full p-2 md:p-10 pb-8 md:pb-16">
-              {renderTabContent()}
+              <Suspense fallback={<TabLoader />}>
+                {renderTabContent()}
+              </Suspense>
             </div>
           </div>
         </main>

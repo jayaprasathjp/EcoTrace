@@ -1,9 +1,20 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import PropTypes from 'prop-types';
 import { Leaf, Activity, Bus, Zap, Flame, Car, CheckCircle, Circle, BarChart3 } from 'lucide-react';
 import { SelectionCard, SliderControl } from './UI';
+import { DIET_OPTIONS, COMMUTE_OPTIONS, THRESHOLDS } from '../utils/constants';
 
+/**
+ * OnboardingTab establishes the baseline profile.
+ */
 export const OnboardingTab = React.memo(function OnboardingTab({ diet, commute, onDietSelect, onCommuteSelect, onNext }) {
+  const handleVeg = useCallback(() => onDietSelect(DIET_OPTIONS.VEG), [onDietSelect]);
+  const handleNonVeg = useCallback(() => onDietSelect(DIET_OPTIONS.NON_VEG), [onDietSelect]);
+  
+  const handleTransit = useCallback(() => onCommuteSelect(COMMUTE_OPTIONS.TRANSIT), [onCommuteSelect]);
+  const handleTwoWheeler = useCallback(() => onCommuteSelect(COMMUTE_OPTIONS.TWO_WHEELER), [onCommuteSelect]);
+  const handleCar = useCallback(() => onCommuteSelect(COMMUTE_OPTIONS.CAR), [onCommuteSelect]);
+
   return (
     <section className="space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-700" aria-label="Onboarding">
       <div className="text-center space-y-3 mt-4">
@@ -18,8 +29,8 @@ export const OnboardingTab = React.memo(function OnboardingTab({ diet, commute, 
           <span className="w-8 h-px bg-slate-700"></span>
         </h3>
         <div className="grid grid-cols-2 gap-4 md:gap-6">
-          <SelectionCard active={diet === 'Veg'} onClick={() => onDietSelect('Veg')} icon={<Leaf className="text-emerald-400" />} title="Vegetarian" ariaLabel="Select Vegetarian Diet" />
-          <SelectionCard active={diet === 'Non-Veg'} onClick={() => onDietSelect('Non-Veg')} icon={<Flame className="text-orange-400" />} title="Non-Veg" ariaLabel="Select Non-Vegetarian Diet" />
+          <SelectionCard active={diet === DIET_OPTIONS.VEG} onClick={handleVeg} icon={<Leaf className="text-emerald-400" />} title="Vegetarian" ariaLabel="Select Vegetarian Diet" />
+          <SelectionCard active={diet === DIET_OPTIONS.NON_VEG} onClick={handleNonVeg} icon={<Flame className="text-orange-400" />} title="Non-Veg" ariaLabel="Select Non-Vegetarian Diet" />
         </div>
       </div>
 
@@ -30,9 +41,9 @@ export const OnboardingTab = React.memo(function OnboardingTab({ diet, commute, 
           <span className="w-8 h-px bg-slate-700"></span>
         </h3>
         <div className="grid grid-cols-3 gap-3 md:gap-6">
-          <SelectionCard active={commute === 'Two-wheeler'} onClick={() => onCommuteSelect('Two-wheeler')} icon={<Zap className="text-blue-400" />} title="2-Wheeler" compact ariaLabel="Select Two-wheeler Commute" />
-          <SelectionCard active={commute === 'Car'} onClick={() => onCommuteSelect('Car')} icon={<Car className="text-red-400" />} title="Car" compact ariaLabel="Select Car Commute" />
-          <SelectionCard active={commute === 'Transit'} onClick={() => onCommuteSelect('Transit')} icon={<Bus className="text-teal-400" />} title="Transit" compact ariaLabel="Select Public Transit Commute" />
+          <SelectionCard active={commute === COMMUTE_OPTIONS.TWO_WHEELER} onClick={handleTwoWheeler} icon={<Zap className="text-blue-400" />} title="2-Wheeler" compact ariaLabel="Select Two-wheeler Commute" />
+          <SelectionCard active={commute === COMMUTE_OPTIONS.CAR} onClick={handleCar} icon={<Car className="text-red-400" />} title="Car" compact ariaLabel="Select Car Commute" />
+          <SelectionCard active={commute === COMMUTE_OPTIONS.TRANSIT} onClick={handleTransit} icon={<Bus className="text-teal-400" />} title="Transit" compact ariaLabel="Select Public Transit Commute" />
         </div>
       </div>
 
@@ -55,6 +66,9 @@ OnboardingTab.propTypes = {
   onNext: PropTypes.func.isRequired,
 };
 
+/**
+ * TrackerTab handles dynamic sliding inputs for footprint evaluation.
+ */
 export const TrackerTab = React.memo(function TrackerTab({ electricity, setElectricity, petrol, setPetrol, lpg, setLpg, isDangerZone, totalCO2 }) {
   return (
     <section className="space-y-8 md:space-y-10 animate-in fade-in zoom-in-95 duration-700" aria-label="Tracker">
@@ -64,13 +78,13 @@ export const TrackerTab = React.memo(function TrackerTab({ electricity, setElect
       </div>
 
       {isDangerZone && (
-        <div className="bg-red-500/10 border border-red-500/50 p-5 rounded-2xl flex items-start gap-4 shadow-[0_0_20px_rgba(239,68,68,0.1)] animate-pulse" role="alert">
+        <div className="bg-red-500/10 border border-red-500/50 p-5 rounded-2xl flex items-start gap-4 shadow-[0_0_20px_rgba(239,68,68,0.1)] animate-pulse" role="alert" aria-live="assertive">
           <div className="bg-red-500/20 p-2 rounded-xl">
             <Flame className="text-red-400 w-6 h-6" aria-hidden="true" />
           </div>
           <div>
             <h4 className="text-red-300 font-bold text-base md:text-lg">Danger Zone Reached</h4>
-            <p className="text-red-400/80 text-sm md:text-base mt-1">Your footprint has exceeded 300kg CO₂. Check the Action Plan.</p>
+            <p className="text-red-400/80 text-sm md:text-base mt-1">Your footprint has exceeded {THRESHOLDS.DANGER_ZONE_CO2_KG}kg CO₂. Check the Action Plan.</p>
           </div>
         </div>
       )}
@@ -105,15 +119,21 @@ TrackerTab.propTypes = {
   totalCO2: PropTypes.number.isRequired,
 };
 
+/**
+ * AnalyticsTab provides data visualization for the emissions footprint.
+ */
 export const AnalyticsTab = React.memo(function AnalyticsTab({ emissions, treeEquivalent }) {
-  const chartData = [
-    { name: 'Electricity', value: emissions.elecCO2, color: '#facc15' },
-    { name: 'Petrol', value: emissions.petrolCO2, color: '#94a3b8' },
-    { name: 'LPG', value: emissions.lpgCO2, color: '#fb923c' },
-    { name: 'Diet', value: emissions.dietCO2, color: '#34d399' },
-  ].filter(d => d.value > 0);
+  // Memoize array mapping to prevent unnecessary recalculations on re-render
+  const chartData = useMemo(() => {
+    return [
+      { name: 'Electricity', value: emissions.elecCO2, color: '#facc15' },
+      { name: 'Petrol', value: emissions.petrolCO2, color: '#94a3b8' },
+      { name: 'LPG', value: emissions.lpgCO2, color: '#fb923c' },
+      { name: 'Diet', value: emissions.dietCO2, color: '#34d399' },
+    ].filter(d => d.value > 0);
+  }, [emissions]);
 
-  const maxVal = Math.max(...chartData.map(d => d.value));
+  const maxVal = useMemo(() => Math.max(...chartData.map(d => d.value), 1), [chartData]);
 
   return (
     <section className="space-y-8 animate-in fade-in slide-in-from-right-4 duration-700" aria-label="Analytics">
@@ -176,44 +196,51 @@ AnalyticsTab.propTypes = {
   treeEquivalent: PropTypes.string.isRequired,
 };
 
+/**
+ * ActionPlanTab builds a dynamic list of actions based on the user's footprint.
+ */
 export const ActionPlanTab = React.memo(function ActionPlanTab({ electricity, petrol, diet }) {
   const [commits, setCommits] = useState({});
 
-  const toggleCommit = (ruleId) => {
+  const toggleCommit = useCallback((ruleId) => {
     setCommits(prev => ({...prev, [ruleId]: !prev[ruleId]}));
-  };
+  }, []);
 
-  const rules = [];
-  
-  if (petrol > 40) {
-    rules.push({
-      id: 'rule1',
-      title: 'Transit Challenge',
-      desc: 'Switch 2 commutes to public transit to massively reduce tailpipe emissions.',
-      savings: '15kg CO2',
-      icon: <Bus className="text-teal-400 w-7 h-7" />
-    });
-  }
-  
-  if (electricity > 200) {
-    rules.push({
-      id: 'rule2',
-      title: 'Appliance Check',
-      desc: 'Switch to BLDC fans and rigorously kill standby power on heavy appliances.',
-      savings: '22kg CO2',
-      icon: <Zap className="text-yellow-400 w-7 h-7" />
-    });
-  }
+  // Memoize rules computation to prevent object recreation on re-render
+  const rules = useMemo(() => {
+    const computedRules = [];
+    
+    if (petrol > THRESHOLDS.HIGH_PETROL_LITERS) {
+      computedRules.push({
+        id: 'rule1',
+        title: 'Transit Challenge',
+        desc: 'Switch 2 commutes to public transit to massively reduce tailpipe emissions.',
+        savings: '15kg CO2',
+        icon: <Bus className="text-teal-400 w-7 h-7" />
+      });
+    }
+    
+    if (electricity > THRESHOLDS.HIGH_ELECTRICITY_KWH) {
+      computedRules.push({
+        id: 'rule2',
+        title: 'Appliance Check',
+        desc: 'Switch to BLDC fans and rigorously kill standby power on heavy appliances.',
+        savings: '22kg CO2',
+        icon: <Zap className="text-yellow-400 w-7 h-7" />
+      });
+    }
 
-  if (diet === 'Non-Veg') {
-    rules.push({
-      id: 'rule3',
-      title: 'Green Mondays',
-      desc: 'Swap meat for plant-based proteins just one day a week for high impact.',
-      savings: '12kg CO2',
-      icon: <Leaf className="text-emerald-400 w-7 h-7" />
-    });
-  }
+    if (diet === DIET_OPTIONS.NON_VEG) {
+      computedRules.push({
+        id: 'rule3',
+        title: 'Green Mondays',
+        desc: 'Swap meat for plant-based proteins just one day a week for high impact.',
+        savings: '12kg CO2',
+        icon: <Leaf className="text-emerald-400 w-7 h-7" />
+      });
+    }
+    return computedRules;
+  }, [petrol, electricity, diet]);
 
   return (
     <section className="space-y-8 md:space-y-10 animate-in fade-in slide-in-from-left-4 duration-700" aria-label="Action Plan">

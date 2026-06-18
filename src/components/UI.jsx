@@ -1,16 +1,23 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import PropTypes from 'prop-types';
 
+/**
+ * A navigation button used for switching between main tabs.
+ */
 export const NavButton = React.memo(function NavButton({ id, icon, label, activeTab, setActiveTab }) {
   const isActive = activeTab === id;
+  
+  const handleClick = useCallback(() => {
+    setActiveTab(id);
+  }, [id, setActiveTab]);
+
   return (
     <button 
-      onClick={() => setActiveTab(id)}
+      onClick={handleClick}
       className={`relative flex flex-col md:flex-row items-center md:justify-start w-full py-3 md:py-4 md:px-5 gap-1.5 md:gap-4 transition-all duration-300 rounded-2xl md:rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 group overflow-hidden ${isActive ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shadow-[inset_0px_0px_20px_rgba(16,185,129,0.05)]' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border border-transparent'}`}
       aria-label={`Navigate to ${label}`}
       aria-current={isActive ? 'page' : undefined}
     >
-      {/* Active Glow Effect */}
       {isActive && <div className="absolute inset-0 bg-gradient-to-r from-emerald-500/10 to-transparent opacity-50 hidden md:block" />}
       
       <div className={`relative z-10 transition-transform duration-300 ${isActive ? 'scale-110 drop-shadow-[0_0_8px_rgba(16,185,129,0.5)]' : 'group-hover:scale-110'}`}>
@@ -18,7 +25,6 @@ export const NavButton = React.memo(function NavButton({ id, icon, label, active
       </div>
       <span className={`relative z-10 text-[11px] md:text-sm font-bold transition-all duration-300 ${isActive ? 'text-white' : ''}`}>{label}</span>
       
-      {/* Mobile Active Indicator */}
       <div className={`md:hidden w-1 h-1 rounded-full bg-emerald-400 absolute bottom-1 transition-all duration-300 ${isActive ? 'opacity-100 scale-100' : 'opacity-0 scale-0'}`} />
     </button>
   );
@@ -32,11 +38,21 @@ NavButton.propTypes = {
   setActiveTab: PropTypes.func.isRequired,
 };
 
+/**
+ * A selectable card used for categorical choices (Diet, Commute).
+ */
 export const SelectionCard = React.memo(function SelectionCard({ active, onClick, icon, title, compact, ariaLabel }) {
+  const handleKeyDown = useCallback((e) => { 
+    if(e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onClick(); 
+    }
+  }, [onClick]);
+
   return (
     <div 
       onClick={onClick}
-      onKeyDown={(e) => { if(e.key === 'Enter' || e.key === ' ') onClick(); }}
+      onKeyDown={handleKeyDown}
       role="button"
       tabIndex={0}
       aria-label={ariaLabel}
@@ -64,7 +80,14 @@ SelectionCard.propTypes = {
   ariaLabel: PropTypes.string,
 };
 
+/**
+ * An accessible slider control for numeric inputs.
+ */
 export const SliderControl = React.memo(function SliderControl({ label, value, setValue, max, unit, icon, colorClass }) {
+  const handleChange = useCallback((e) => {
+    setValue(Number(e.target.value));
+  }, [setValue]);
+
   return (
     <div className="space-y-4 md:space-y-6 group">
       <div className="flex justify-between items-center">
@@ -85,7 +108,7 @@ export const SliderControl = React.memo(function SliderControl({ label, value, s
         min="0" 
         max={max} 
         value={value} 
-        onChange={(e) => setValue(Number(e.target.value))}
+        onChange={handleChange}
         className={`w-full h-2 md:h-3.5 rounded-full appearance-none cursor-pointer bg-slate-800 border border-white/5 shadow-inner focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 ${colorClass}`}
         aria-label={`${label} usage in ${unit}`}
       />
