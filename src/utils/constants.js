@@ -23,19 +23,19 @@ export const CONVERSIONS = {
 };
 
 export const COMMUTE_OPTIONS = {
-  TRANSIT: 'Transit',
-  TWO_WHEELER: 'Two-wheeler',
-  CAR: 'Car',
+  TRANSIT: "Transit",
+  TWO_WHEELER: "Two-wheeler",
+  CAR: "Car",
 };
 
 export const DIET_OPTIONS = {
-  VEG: 'Veg',
-  NON_VEG: 'Non-Veg',
+  VEG: "Veg",
+  NON_VEG: "Non-Veg",
 };
 
 export const TAB_IDS = {
-  ONBOARDING: 'onboarding',
-  TRACKER: 'tracker',
-  ANALYTICS: 'analytics',
-  ACTION_PLAN: 'action-plan',
+  ONBOARDING: "onboarding",
+  TRACKER: "tracker",
+  ANALYTICS: "analytics",
+  ACTION_PLAN: "action-plan",
 };
